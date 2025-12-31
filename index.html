@@ -14,9 +14,19 @@ canvas {
   display: block;
   margin-top: 10px;
 }
+textarea {
+  width: 100%;
+  height: 200px;
+  margin-top: 10px;
+}
 button {
   margin-top: 10px;
   padding: 8px 16px;
+}
+#preview {
+  background: white;
+  margin-top: 10px;
+  border: 1px solid #ccc;
 }
 </style>
 </head>
@@ -24,8 +34,8 @@ button {
 
 <h2>黒白画像 → Fusion用SVG変換</h2>
 
-<input type="file" id="file" accept="image/*">
-<br>
+<input type="file" id="file" accept="image/*"><br>
+
 <label>
   しきい値：
   <input type="range" id="th" min="0" max="255" value="128">
@@ -34,9 +44,12 @@ button {
 
 <canvas id="cv"></canvas>
 
-<button id="export">SVGを書き出し</button>
+<button id="make">SVG生成</button>
+<button id="download" disabled>SVGダウンロード</button>
 
-<!-- Potrace -->
+<div id="preview"></div>
+<textarea id="svgText"></textarea>
+
 <script src="https://unpkg.com/potrace@1.0.3/potrace.js"></script>
 
 <script>
@@ -45,8 +58,12 @@ const canvas = document.getElementById("cv");
 const ctx = canvas.getContext("2d");
 const th = document.getElementById("th");
 const thVal = document.getElementById("thVal");
+const svgText = document.getElementById("svgText");
+const preview = document.getElementById("preview");
+const downloadBtn = document.getElementById("download");
 
 let img = new Image();
+let lastSVG = "";
 
 th.oninput = () => {
   thVal.textContent = th.value;
@@ -76,7 +93,7 @@ function draw() {
   ctx.putImageData(imageData, 0, 0);
 }
 
-document.getElementById("export").onclick = () => {
+document.getElementById("make").onclick = () => {
   const bmp = canvas.toDataURL("image/png");
 
   Potrace.trace(bmp, {
@@ -87,12 +104,24 @@ document.getElementById("export").onclick = () => {
     color: "#000000",
     background: "#ffffff"
   }, svg => {
-    const blob = new Blob([svg], { type: "image/svg+xml" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "fusion.svg";
-    a.click();
+    lastSVG = svg;
+    svgText.value = svg;
+    preview.innerHTML = svg;
+    downloadBtn.disabled = false;
   });
+};
+
+downloadBtn.onclick = () => {
+  const blob = new Blob([lastSVG], { type: "image/svg+xml" });
+  const url = URL.createObjectURL(blob);
+
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "fusion.svg";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 };
 </script>
 

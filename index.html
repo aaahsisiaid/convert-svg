@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>Image → SVG (Fusion用)</title>
+<style>
+body {
+  font-family: sans-serif;
+  background: #f5f5f5;
+  padding: 20px;
+}
+canvas {
+  border: 1px solid #ccc;
+  display: block;
+  margin-top: 10px;
+}
+button {
+  margin-top: 10px;
+  padding: 8px 16px;
+}
+</style>
+</head>
+<body>
+
+<h2>黒白画像 → Fusion用SVG変換</h2>
+
+<input type="file" id="file" accept="image/*">
+<br>
+<label>
+  しきい値：
+  <input type="range" id="th" min="0" max="255" value="128">
+  <span id="thVal">128</span>
+</label>
+
+<canvas id="cv"></canvas>
+
+<button id="export">SVGを書き出し</button>
+
+<!-- Potrace -->
+<script src="https://unpkg.com/potrace@1.0.3/potrace.js"></script>
+
+<script>
+const file = document.getElementById("file");
+const canvas = document.getElementById("cv");
+const ctx = canvas.getContext("2d");
+const th = document.getElementById("th");
+const thVal = document.getElementById("thVal");
+
+let img = new Image();
+
+th.oninput = () => {
+  thVal.textContent = th.value;
+  if (img.src) draw();
+};
+
+file.onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  img.onload = draw;
+  img.src = URL.createObjectURL(f);
+};
+
+function draw() {
+  canvas.width = img.width;
+  canvas.height = img.height;
+  ctx.drawImage(img, 0, 0);
+
+  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const d = imageData.data;
+
+  for (let i = 0; i < d.length; i += 4) {
+    const g = (d[i] + d[i+1] + d[i+2]) / 3;
+    const v = g < th.value ? 0 : 255;
+    d[i] = d[i+1] = d[i+2] = v;
+  }
+  ctx.putImageData(imageData, 0, 0);
+}
+
+document.getElementById("export").onclick = () => {
+  const bmp = canvas.toDataURL("image/png");
+
+  Potrace.trace(bmp, {
+    threshold: 128,
+    turdsize: 2,
+    optcurve: true,
+    alphamax: 1,
+    color: "#000000",
+    background: "#ffffff"
+  }, svg => {
+    const blob = new Blob([svg], { type: "image/svg+xml" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "fusion.svg";
+    a.click();
+  });
+};
+</script>
+
+</body>
+</html>
